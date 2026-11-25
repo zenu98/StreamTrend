@@ -94,17 +94,26 @@ model Streamer {
 }
 
 model VideoChatStat {
-  id            Int      @id @default(autoincrement())
-  videoId       String   @unique
+  id            Int       @id @default(autoincrement())
+  videoId       String    @unique
   videoNo       Int?
   channelId     String
   channelName   String
   videoTitle    String
   thumbnailUrl  String?
-  publishDate   DateTime
+  publishDate   DateTime // 다시보기 업로드(방송 종료) 시각
+  startedAt     DateTime? // 방송 시작 시각 = publishDate - durationSec
   durationSec   Int
   avgChatPerMin Int
-  sampledAt     DateTime @default(now())
+  adult         Boolean   @default(false)
+  sampledAt     DateTime  @default(now())
 
   @@index([channelId, publishDate])
+  @@index([channelId, startedAt])
+}
+
+model ChatCollectAttempt {
+  channelId   String   @id
+  attemptedAt DateTime
+  result      String // "collected" | "no-new-replay" | "error"
 }

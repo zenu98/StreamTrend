@@ -553,7 +553,7 @@ export async function getStreamerRanking(
       FROM "VideoChatStat"
       WHERE "channelId" IN (SELECT "channelId" FROM ranked)
         AND "avgChatPerMin" > 0
-        AND "publishDate" >= ${chatFrom} AND "publishDate" < ${chatTo}
+   AND "startedAt" >= ${chatFrom} AND "startedAt" < ${chatTo}
       GROUP BY "channelId"
     )
     SELECT

@@ -66,15 +66,17 @@ const DELAY_MS = 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Replay = {
-  videoId: string;
+  key: string; // DB 저장 키. 연령 제한 영상은 videoId가 없어서 "no:{videoNo}"
   videoNo: number;
   videoTitle: string;
   thumbnailUrl: string | null;
-  publishDate: string; // "2026-10-21 14:15:51" (KST)
+  publishDate: string; // "2026-11-25 09:19:37" (KST, 업로드 시각)
   durationSec: number;
+  adult: boolean;
 };
 
 // 채널의 최근 다시보기 목록 (최대 limit개)
+
 async function getRecentReplays(
   channelId: string,
   limit = 10,
@@ -90,19 +92,20 @@ async function getRecentReplays(
   return list
     .filter(
       (v: any) =>
-        v.videoId && // 비로그인으로 볼 수 없는 제한 영상은 videoId가 null
-        v.videoNo &&
+        v.videoNo && // 채팅 조회는 videoNo로 하므로 videoId가 없어도(연령 제한) 수집 가능
         v.videoType === "REPLAY" &&
         v.commentActive &&
         v.duration > 0,
     )
     .map((v: any) => ({
-      videoId: v.videoId,
+      key: v.videoId ?? `no:${v.videoNo}`,
       videoNo: v.videoNo,
       videoTitle: v.videoTitle,
-      thumbnailUrl: v.thumbnailImageUrl ?? null,
+      // 연령 제한 영상은 썸네일을 저장하지 않음
+      thumbnailUrl: v.adult ? null : (v.thumbnailImageUrl ?? null),
       publishDate: v.publishDate,
       durationSec: v.duration,
+      adult: !!v.adult,
     }));
 }
 
@@ -201,12 +204,12 @@ export async function collectOneReplay(
   if (replays.length === 0) return false;
 
   const existing = await prisma.videoChatStat.findMany({
-    where: { videoId: { in: replays.map((r) => r.videoId) } },
+    where: { videoId: { in: replays.map((r) => r.key) } },
     select: { videoId: true },
   });
   const done = new Set(existing.map((e) => e.videoId));
 
-  const target = replays.find((r) => !done.has(r.videoId));
+  const target = replays.find((r) => !done.has(r.key));
   if (!target) return false; // 다 집계됨
 
   const avgChatPerMin = await getAvgChatPerMin(
@@ -214,17 +217,21 @@ export async function collectOneReplay(
     target.durationSec,
   );
 
+  const publishDate = new Date(target.publishDate.replace(" ", "T") + "+09:00");
+
   await prisma.videoChatStat.create({
     data: {
-      videoId: target.videoId,
+      videoId: target.key,
       videoNo: target.videoNo,
       channelId,
       channelName,
       videoTitle: target.videoTitle,
       thumbnailUrl: target.thumbnailUrl,
-      publishDate: new Date(target.publishDate.replace(" ", "T") + "+09:00"),
+      publishDate,
+      startedAt: new Date(publishDate.getTime() - target.durationSec * 1000),
       durationSec: target.durationSec,
       avgChatPerMin,
+      adult: target.adult,
     },
   });
   return true;
@@ -243,6 +250,7 @@ export type StreamerChatVideo = {
   weekKey: string;
   weekLabel: string;
   weekRange: string;
+  adult: boolean;
 };
 
 export type StreamerChatStats = {
@@ -307,26 +315,30 @@ export async function getStreamerChatStats(
         videoTitle: true,
         thumbnailUrl: true,
         publishDate: true,
+        startedAt: true,
         durationSec: true,
         avgChatPerMin: true,
+        adult: true,
       },
     }),
     getChatRankings(),
   ]);
 
   const videos = rows.map((r) => {
-    const week = getBusinessWeekInfo(r.publishDate);
+    // 방송 시점 기준으로 주차 판단 (시작 시각이 없으면 업로드 시각으로 대체)
+    const week = getBusinessWeekInfo(r.startedAt ?? r.publishDate);
     return {
       videoId: r.videoId,
       videoNo: r.videoNo,
       videoTitle: r.videoTitle,
       thumbnailUrl: r.thumbnailUrl,
-      publishDate: r.publishDate.toISOString(),
+      publishDate: (r.startedAt ?? r.publishDate).toISOString(), // 카드의 날짜도 방송일로
       durationSec: r.durationSec,
       chatPerMin: r.avgChatPerMin,
       weekKey: week.key,
       weekLabel: week.label,
       weekRange: week.range,
+      adult: r.adult,
     };
   });
 

@@ -44,14 +44,22 @@ function VideoCard({ v }: { v: StreamerChatVideo }) {
   const body = (
     <>
       <div className="relative aspect-video w-full bg-muted">
-        {v.thumbnailUrl && (
-          <Image
-            src={v.thumbnailUrl}
-            alt={v.videoTitle}
-            fill
-            className="object-cover"
-            sizes="(min-width: 768px) 33vw, 50vw"
-          />
+        {v.adult ? (
+          <div className="flex h-full w-full items-center justify-center bg-white/[0.04]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-red-400/70 text-sm font-bold text-red-300">
+              19
+            </span>
+          </div>
+        ) : (
+          v.thumbnailUrl && (
+            <Image
+              src={v.thumbnailUrl}
+              alt={v.videoTitle}
+              fill
+              className="object-cover"
+              sizes="(min-width: 768px) 33vw, 50vw"
+            />
+          )
         )}
         <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
           {formatDuration(v.durationSec)}

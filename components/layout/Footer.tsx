@@ -19,7 +19,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-6  pt-6">
+        <div className="mt-6  pt-6" data-nosnippet>
           <p className="text-xs leading-relaxed text-white/30">
             StreamTrend(스트림트렌드)는 치지직에 공개된 방송 데이터를
             수집·집계하여 보여주는 비공식 서비스입니다. 회원가입이나 로그인 없이
