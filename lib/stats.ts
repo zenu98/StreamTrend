@@ -459,7 +459,9 @@ export async function get7DaysAllGames() {
 
     const totalScore = Math.max(
       1,
-      Math.round(viewerPercentile * 0.6 + countPercentile * 0.4),
+      Math.round(
+        Math.pow(viewerPercentile, 0.6) * Math.pow(countPercentile, 0.4),
+      ),
     );
 
     return {

@@ -117,3 +117,28 @@ model ChatCollectAttempt {
   attemptedAt DateTime
   result      String // "collected" | "no-new-replay" | "error"
 }
+
+model ReplayVideo {
+  videoNo       Int      @id
+  channelId     String
+  channelName   String
+  videoTitle    String
+  thumbnailUrl  String?
+  categoryId    String
+  categoryValue String?
+  publishDate   DateTime // 업로드(방송 종료) 시각
+  startedAt     DateTime // 방송 시작 시각 = publishDate - duration
+  durationSec   Int
+  livePv        Int // 라이브 당시 조회수 (정렬 기준)
+  readCount     Int // 다시보기 조회수 (참고용)
+  adult         Boolean  @default(false)
+  updatedAt     DateTime @updatedAt
+
+  @@index([categoryId, startedAt])
+}
+
+model ReplayCollectState {
+  categoryId        String   @id
+  lastPublishDateAt BigInt // 이 시각(ms)까지 올라온 영상은 다 받았음
+  updatedAt         DateTime @updatedAt
+}

@@ -22,7 +22,7 @@ export function resetChzzkFailures() {
 }
 
 // 차단 징후(연결 끊김, 403/429/5xx, JSON 아닌 응답)를 감지하고, 연속 실패 시 중단
-async function chzzkFetch(url: string): Promise<Response> {
+export async function chzzkFetch(url: string): Promise<Response> {
   if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
     throw new ChzzkBlockedError("연속 실패로 수집 중단");
   }

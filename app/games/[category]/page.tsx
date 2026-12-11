@@ -11,6 +11,8 @@ import { getAllCategories } from "@/lib/games";
 import { GameTopStreamers } from "@/components/game/GameTopStreamers";
 import { CurrentStatsStrip } from "@/components/shared/CurrentStatsStrip";
 
+import { getPopularReplaysByWeek } from "@/lib/replays"; // ★ 1
+import { GamePopularReplays } from "@/components/game/GamePopularReplays";
 import { AllTimeRecordCard } from "@/components/shared/AllTimeRecordCard";
 
 import { ViewerConcentrationSection } from "@/components/shared/ViewerConcentrationSection";
@@ -72,6 +74,7 @@ async function GameDetail({
     allCategories,
     topStreamers,
     weeklyGames,
+    popularWeeks,
   ] = await Promise.all([
     getGameStats(categoryId),
     getGameLiveStats(categoryId),
@@ -79,6 +82,7 @@ async function GameDetail({
     getAllCategories(),
     getGameTopStreamers(categoryId),
     get7DaysAllGames(),
+    getPopularReplaysByWeek(categoryId),
   ]);
 
   return (
@@ -185,6 +189,12 @@ async function GameDetail({
           topStreamersByDate={stats.topStreamersByDate}
         />
       </section>
+      {/* ★ 3 인기 다시보기 */}
+      {popularWeeks.length > 0 && (
+        <section className="space-y-4">
+          <GamePopularReplays weeks={popularWeeks} />
+        </section>
+      )}
       {/* 역대 최고 시청자 랭킹 */}
       <section className="space-y-4">
         <GameTopStreamers

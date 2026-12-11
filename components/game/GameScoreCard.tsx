@@ -52,7 +52,9 @@ export function GameScoreCard({ categoryId, allRows, allGames }: Props) {
   // 최소 1점 보장 (방송 수/시청자 0인 경우 대비)
   const totalScore = Math.max(
     1,
-    Math.round(viewerPercentile * 0.6 + countPercentile * 0.4),
+    Math.round(
+      Math.pow(viewerPercentile, 0.6) * Math.pow(countPercentile, 0.4),
+    ),
   );
 
   // 추세는 점수에 영향 없이 표시 전용
@@ -101,9 +103,8 @@ export function GameScoreCard({ categoryId, allRows, allGames }: Props) {
               0~100점으로 환산해요.
             </p>
             <p>
-              · 기준선을 전체 1등이 아니라 상위권 평균으로 잡은 이유는, 비활성
-              카테고리가 많은 상태에서도 점수가 소수 상위권에만 쏠리지 않고
-              고르게 나뉘도록 하기 위해서예요.
+              · 두 점수를 곱하는 방식으로 합쳐서, 시청자나 방송 수 중 한쪽만
+              높은 게임은 점수가 크게 낮아져요
             </p>
             <p>
               · <span className="text-white/90">추세</span>는 점수에 반영되지

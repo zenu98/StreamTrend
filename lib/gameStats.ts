@@ -538,7 +538,10 @@ export async function getGameRanking(
     const countScore = hyperbolicScore(g.broadcastCount, broadcastReference);
     return {
       ...g,
-      totalScore: Math.max(1, Math.round(viewerScore * 0.6 + countScore * 0.4)),
+      totalScore: Math.max(
+        1,
+        Math.round(Math.pow(viewerScore, 0.6) * Math.pow(countScore, 0.4)),
+      ),
     };
   });
 
