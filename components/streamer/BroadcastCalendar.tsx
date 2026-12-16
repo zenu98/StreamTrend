@@ -30,12 +30,12 @@ type Props = {
 type Mode = "broadcast" | "game";
 
 const modeTabs = [
-  { label: "방송 기록", key: "broadcast" as const },
   { label: "캘린더", key: "game" as const },
+  { label: "방송 기록", key: "broadcast" as const },
 ];
 
 export function BroadcastCalendar({ trendRows, gameRows }: Props) {
-  const [mode, setMode] = useState<Mode>("broadcast");
+  const [mode, setMode] = useState<Mode>("game");
   const broadcastDates = new Set(trendRows.map((r) => r.date));
 
   const gameMap = useMemo(() => {

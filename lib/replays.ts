@@ -14,7 +14,7 @@ const FIRST_RUN_MAX_PAGES = 60;
 const OVERLAP_MS = 60 * 60 * 1000; // 지난번 지점과 1시간 겹쳐 받아 경계 누락 방지
 const MAX_PAGES_PER_GAME = 20; // 게임 하나에 한 번에 최대 20페이지(400개)
 const DELAY_MS = 1000;
-const KEEP_PER_WEEK = 20; // 게임별·주차별 상위 20개만 보관
+const KEEP_PER_WEEK = 30; // 게임별·주차별 상위 20개만 보관
 const SHOW_WEEKS = 8; // 화면에는 최근 8주까지
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

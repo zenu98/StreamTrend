@@ -86,7 +86,7 @@ export function GamePopularReplays({ weeks }: { weeks: PopularReplayWeek[] }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-6 min-[500px]:grid-cols-2 min-[900px]:grid-cols-3 lg:grid-cols-4">
         {visible.map((v, i) => (
           <a
             key={v.videoNo}

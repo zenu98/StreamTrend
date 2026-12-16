@@ -4,11 +4,12 @@ import { useState, useMemo } from "react";
 import type { DateRange } from "react-day-picker";
 import { format } from "date-fns";
 import { CalendarDays } from "lucide-react";
-import { ChartBarMixed } from "@/components/ui/charts/bar-chart-mixed";
-import { StreamerGameDistribution } from "./StreamerGameDistribution";
 import { DateRangePicker } from "@/components/shared/DateRangePicker";
-import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { getKSTDateString, getKSTLocalDate } from "@/lib/utils";
+import {
+  StreamerGameInsights,
+  type GameInsightRow,
+} from "./StreamerGameInsight";
 
 type Row = {
   date: string;
@@ -19,6 +20,7 @@ type Row = {
   broadcastCount: number;
   avgViewers: number;
   maxViewers: number;
+  posterImageUrl?: string | null;
 };
 
 type Props = {
@@ -33,17 +35,11 @@ const presets = [
 ] as const;
 
 type PresetKey = (typeof presets)[number]["key"];
-type Metric = "avgViewers" | "maxViewers";
-
-const metricTabs = [
-  { label: "평균 시청자", key: "avgViewers" as const },
-  { label: "최고 시청자", key: "maxViewers" as const },
-];
 
 export function StreamerDateFilter({ rows }: Props) {
   const [active, setActive] = useState<PresetKey | "custom">("weekly");
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
-  const [metric, setMetric] = useState<Metric>("avgViewers");
+
   const filtered = useMemo(() => {
     if (active === "yesterday") {
       const yesterday = getKSTDateString(-1);
@@ -76,7 +72,7 @@ export function StreamerDateFilter({ rows }: Props) {
     return rows;
   }, [active, rows, customRange]);
 
-  const gameMap = useMemo(() => {
+  const games = useMemo<GameInsightRow[]>(() => {
     const map = new Map<
       string,
       {
@@ -85,6 +81,7 @@ export function StreamerDateFilter({ rows }: Props) {
         totalViewers: number;
         broadcastCount: number;
         maxViewers: number;
+        posterImageUrl: string | null;
       }
     >();
     for (const row of filtered) {
@@ -94,6 +91,7 @@ export function StreamerDateFilter({ rows }: Props) {
         totalViewers: 0,
         broadcastCount: 0,
         maxViewers: 0,
+        posterImageUrl: row.posterImageUrl ?? null,
       };
       map.set(row.liveCategory, {
         ...prev,
@@ -102,28 +100,18 @@ export function StreamerDateFilter({ rows }: Props) {
         maxViewers: Math.max(prev.maxViewers, row.maxViewers),
       });
     }
-    return Array.from(map.values())
-      .map((d) => ({
-        category: d.liveCategoryValue,
-        categoryId: d.liveCategory,
-        totalViewers: d.totalViewers,
-        count: d.broadcastCount,
-        avgViewers:
-          d.broadcastCount > 0
-            ? Math.round(d.totalViewers / d.broadcastCount)
-            : 0,
-        concurrentViewers:
-          d.broadcastCount > 0
-            ? Math.round(d.totalViewers / d.broadcastCount)
-            : 0,
-        maxViewers: d.maxViewers,
-      }))
-      .sort((a, b) =>
-        metric === "maxViewers"
-          ? b.maxViewers - a.maxViewers
-          : b.avgViewers - a.avgViewers,
-      );
-  }, [filtered, metric]);
+    return Array.from(map.values()).map((d) => ({
+      category: d.liveCategoryValue,
+      categoryId: d.liveCategory,
+      count: d.broadcastCount,
+      avgViewers:
+        d.broadcastCount > 0
+          ? Math.round(d.totalViewers / d.broadcastCount)
+          : 0,
+      maxViewers: d.maxViewers,
+      posterImageUrl: d.posterImageUrl,
+    }));
+  }, [filtered]);
 
   const setPreset = (key: PresetKey) => {
     setActive(key);
@@ -162,26 +150,16 @@ export function StreamerDateFilter({ rows }: Props) {
     return "기간 선택";
   };
 
-  const chartTitle = metric === "maxViewers" ? "최고 시청자" : "평균 시청자";
-  const chartDescription =
-    metric === "maxViewers" ? "게임별 최고 시청자" : "게임별 평균 시청자 수";
-
   return (
     <div className="space-y-4">
-      <h2 className="flex items-center gap-2 text-lg md:text-xl font-bold">
-        <span
-          className="w-1 h-5 md:h-6 rounded-full"
-          style={{ background: "var(--chart-1)" }}
-        />
-        게임별 시청자
-      </h2>
-
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <UnderlineTabs
-          options={metricTabs}
-          active={metric}
-          onChange={setMetric}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-lg md:text-xl font-bold">
+          <span
+            className="w-1 h-5 md:h-6 rounded-full"
+            style={{ background: "var(--chart-1)" }}
+          />
+          게임별 방송 분석
+        </h2>
 
         <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-white/3 p-1.5">
           <div className="flex items-center gap-1.5 px-2.5 py-1 text-sm font-semibold text-white">
@@ -230,22 +208,13 @@ export function StreamerDateFilter({ rows }: Props) {
           />
         </div>
       </div>
-      {gameMap.length === 0 ? (
-        <p className="text-sm text-muted-foreground">데이터 없음</p>
+
+      {games.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          이 기간에는 방송 기록이 없어요
+        </p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <ChartBarMixed
-            title={chartTitle}
-            description={chartDescription}
-            data={gameMap}
-            dataKey={metric}
-          />
-          <StreamerGameDistribution
-            rows={gameMap}
-            title="방송 비중"
-            description="게임별 방송 비중"
-          />
-        </div>
+        <StreamerGameInsights games={games} />
       )}
     </div>
   );

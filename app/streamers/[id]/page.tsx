@@ -113,8 +113,9 @@ async function StreamerDetail({
           <StreamerChatStats {...chatStats} />
         </section>
       )}
+      {/* 통계 (실시간 기본 선택) */}
       <section className="space-y-4">
-        <StreamerMainGame rows={allRows} />
+        <StreamerDateFilter rows={allRows} />
       </section>
 
       <section className="space-y-4">
@@ -125,10 +126,6 @@ async function StreamerDetail({
       </section>
       <section className="space-y-4">
         <BroadcastCalendar trendRows={trendRows} gameRows={allRows} />
-      </section>
-      {/* 통계 (실시간 기본 선택) */}
-      <section className="space-y-4">
-        <StreamerDateFilter rows={allRows} />
       </section>
 
       {/* 역대 최고 시청자 기록 */}
