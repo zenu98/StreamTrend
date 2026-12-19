@@ -5,8 +5,7 @@ export function isSportsBroadcast(s: { channelId: string; liveTitle: string }) {
   return (
     BROADCAST_CHANNEL_IDS.has(s.channelId) ||
     s.liveTitle.toLowerCase().includes("watchparty") ||
-    /msi\s*2026/i.test(s.liveTitle) ||
-    s.liveTitle.includes("같이보기")
+    /msi\s*2026/i.test(s.liveTitle)
   );
 }
 export async function getLives() {
@@ -28,6 +27,7 @@ export async function getLives() {
       sportsByViewers: [],
       sportsByCount: [],
       allGamesRaw: [],
+      streamerRaw: [],
     };
   }
 
@@ -116,5 +116,8 @@ export async function getLives() {
       .sort((a, b) => b.count - a.count)
       .slice(0, 11),
     allGamesRaw: gameFiltered,
+    streamerRaw: snapshots.filter(
+      (s) => !BROADCAST_CHANNEL_IDS.has(s.channelId),
+    ),
   };
 }

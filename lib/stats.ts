@@ -669,7 +669,7 @@ export async function getLiveStreamers(): Promise<LiveStreamer[]> {
     }
   >();
 
-  for (const snap of lives.allGamesRaw) {
+  for (const snap of lives.streamerRaw) {
     const prev = streamerMap.get(snap.channelId) ?? {
       channelId: snap.channelId,
       channelName: snap.channelName,

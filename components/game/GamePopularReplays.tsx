@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
+import { MonthWeekFilterTab } from "@/components/ui/month-week-tab";
 import type { PopularReplayWeek } from "@/lib/replays";
-
 const PREVIEW_COUNT = 10;
 
 function formatDuration(sec: number) {
@@ -28,11 +28,31 @@ const navBtn =
   "flex h-9 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2.5 text-sm font-medium text-white transition-colors hover:bg-white/20 active:bg-white/25 disabled:bg-white/[0.03] disabled:text-white/20 disabled:hover:bg-white/[0.03]";
 
 export function GamePopularReplays({ weeks }: { weeks: PopularReplayWeek[] }) {
-  const [weekIdx, setWeekIdx] = useState(0); // 0 = 가장 최근 주
+  // 주차를 월별로 묶기 (오래된 달 → 최근 달, 각 달 안에서도 1주차 → 마지막 주차)
+  const groups = useMemo(() => {
+    const byMonth = new Map<
+      string,
+      { label: string; weeks: { label: string; week: PopularReplayWeek }[] }
+    >();
+    for (const w of [...weeks].reverse()) {
+      const [year, month, weekNo] = w.key.split("-"); // "2026-12-3"
+      const monthKey = `${year}-${month}`;
+      const g = byMonth.get(monthKey) ?? { label: `${month}월`, weeks: [] };
+      g.weeks.push({ label: `${weekNo}주차`, week: w });
+      byMonth.set(monthKey, g);
+    }
+    return [...byMonth.values()];
+  }, [weeks]);
+
+  // 처음엔 가장 최근 달의 가장 최근 주차
+  const [sel, setSel] = useState(() => ({
+    m: groups.length - 1,
+    w: (groups[groups.length - 1]?.weeks.length ?? 1) - 1,
+  }));
   const [showAll, setShowAll] = useState(false);
 
   if (weeks.length === 0) return null;
-  const week = weeks[Math.min(weekIdx, weeks.length - 1)];
+  const week = groups[sel.m]?.weeks[sel.w]?.week ?? weeks[0];
   const visible = showAll ? week.videos : week.videos.slice(0, PREVIEW_COUNT);
 
   return (
@@ -50,40 +70,20 @@ export function GamePopularReplays({ weeks }: { weeks: PopularReplayWeek[] }) {
         </p>
       </div>
 
-      {/* 주차 이동 */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-        <button
-          onClick={() => {
-            setWeekIdx((i) => i + 1);
+      {/* 월/주차 선택 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <MonthWeekFilterTab
+          groups={groups}
+          monthIndex={sel.m}
+          weekIndex={sel.w}
+          onChange={(m, w) => {
+            setSel({ m, w });
             setShowAll(false);
           }}
-          disabled={weekIdx >= weeks.length - 1}
-          aria-label="이전 주"
-          className={navBtn}
-        >
-          <ChevronLeft className="h-5 w-5" />
-          <span className="hidden sm:inline">이전 주</span>
-        </button>
-
-        <p className="min-w-0 text-center text-sm font-semibold">
-          {week.label}
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-            {week.range}
-          </span>
+        />
+        <p className="text-xs font-semibold text-muted-foreground underline underline-offset-4">
+          {week.range}
         </p>
-
-        <button
-          onClick={() => {
-            setWeekIdx((i) => i - 1);
-            setShowAll(false);
-          }}
-          disabled={weekIdx === 0}
-          aria-label="다음 주"
-          className={navBtn}
-        >
-          <span className="hidden sm:inline">다음 주</span>
-          <ChevronRight className="h-5 w-5" />
-        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-x-4 gap-y-6 min-[500px]:grid-cols-2 min-[900px]:grid-cols-3 lg:grid-cols-4">
