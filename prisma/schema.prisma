@@ -65,12 +65,35 @@ model StreamerDailySummary {
   avgViewers        Int
   maxViewers        Int      @default(0)
   liveTitle         String   @default("")
+  p10Viewers        Int      @default(0) // 방송 중 하위 10% 시청자 (시작·종료 30분 제외)
+  medianViewers     Int      @default(0) // 방송 중 중앙값
 
   @@unique([date, channelId, liveCategory, categoryType])
   @@index([channelId, date])
   @@index([date, liveCategory])
   @@index([liveCategory, categoryType, maxViewers])
   @@index([liveCategory, categoryType, date])
+}
+
+model GameSwitch {
+  id                Int      @id @default(autoincrement())
+  date              DateTime // 영업일 (StreamerDailySummary.date와 같은 기준)
+  channelId         String
+  channelName       String
+  liveId            Int
+  switchedAt        DateTime // 새 게임이 처음 수집된 시각
+  fromCategory      String
+  fromCategoryValue String
+  toCategory        String
+  toCategoryValue   String
+  beforeAvg         Int // 전환 직전 최대 30분 평균
+  afterAvg          Int // 전환 직후 최대 30분 평균
+  retention         Float // afterAvg / beforeAvg
+
+  @@unique([channelId, switchedAt])
+  @@index([toCategory, date])
+  @@index([fromCategory, date])
+  @@index([channelId, date])
 }
 
 model Category {
