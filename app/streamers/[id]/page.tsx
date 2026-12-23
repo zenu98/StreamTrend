@@ -18,7 +18,8 @@ import { BroadcastCalendar } from "@/components/streamer/BroadcastCalendar";
 import { StreamerGameCalendar } from "@/components/streamer/StreamerGameCalendar";
 import { getStreamerChatStats } from "@/lib/chatStats";
 import { StreamerChatStats } from "@/components/streamer/StreamerChatStats";
-
+import { getStreamerAudience } from "@/lib/audience";
+import { StreamerAudienceSection } from "@/components/streamer/StreamerAudience";
 export async function generateMetadata({
   params,
 }: {
@@ -59,6 +60,7 @@ async function StreamerDetail({
     trendRows,
     liveTrendPoints,
     chatStats,
+    audience,
   ] = await Promise.all([
     getStreamerStats(id),
     getStreamerAllStats(id),
@@ -66,10 +68,11 @@ async function StreamerDetail({
     getStreamerTrend(id),
     getStreamerLiveTrend(id),
     getStreamerChatStats(id),
+    getStreamerAudience(id),
   ]);
 
   return (
-    <main className="p-4 md:p-8 space-y-8 ">
+    <main className="p-4 md:p-8 space-y-12 ">
       {/* 헤더 */}
 
       <div className="flex items-center gap-4">
@@ -107,6 +110,11 @@ async function StreamerDetail({
           weeklyAvgViewers={weeklyAvgViewers}
         />
       </section>
+      {audience && (
+        <section className="space-y-4">
+          <StreamerAudienceSection data={audience} />
+        </section>
+      )}
       {/* 다시보기 채팅 활발도 */}
       {chatStats.videos.length > 0 && (
         <section className="space-y-4">
