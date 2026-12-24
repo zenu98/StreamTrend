@@ -126,7 +126,7 @@ function SwitchEdge({ sw }: { sw: AudienceSwitch }) {
         <ChevronRight className="-ml-1.5 h-4 w-4 text-white/40" />
       </div>
       <span
-        className={`text-sm font-semibold tabular-nums ${
+        className={`text-xs font-semibold tabular-nums ${
           diff >= 0 ? "text-emerald-400" : "text-rose-400"
         }`}
       >
@@ -134,7 +134,7 @@ function SwitchEdge({ sw }: { sw: AudienceSwitch }) {
         {fmt(diff)}명 ({formatChange(sw.retention)})
       </span>
       <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-        {fmt(sw.beforeAvg)}명 → {fmt(sw.afterAvg)}명
+        {fmt(sw.beforeAvg)} → {fmt(sw.afterAvg)}
       </span>
     </div>
   );

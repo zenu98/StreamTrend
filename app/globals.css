@@ -291,3 +291,62 @@
     background-position: 100% 50%;
   }
 }
+
+@theme {
+  --breakpoint-2xl: 1440px;
+  --breakpoint-3xl: 2560px;
+
+  /* 로딩 차트 */
+  --animate-chart-draw: chart-draw 2.4s ease-in-out infinite;
+  --animate-chart-area: chart-area 2.4s ease-in-out infinite;
+  --animate-chart-dot: chart-dot 2.4s ease-in-out infinite;
+
+  @keyframes chart-draw {
+    0% {
+      stroke-dashoffset: 100;
+    } /* 선이 숨어 있음 */
+    45% {
+      stroke-dashoffset: 0;
+    } /* 다 그려짐 */
+    55% {
+      stroke-dashoffset: 0;
+    } /* 잠깐 멈춤 */
+    100% {
+      stroke-dashoffset: -100;
+    } /* 앞에서부터 지워짐 */
+  }
+  @keyframes chart-area {
+    0%,
+    20% {
+      opacity: 0;
+    }
+    45%,
+    60% {
+      opacity: 1;
+    }
+    90%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes chart-dot {
+    0%,
+    40% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    48% {
+      opacity: 1;
+      transform: scale(1.5);
+    }
+    56% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    92%,
+    100% {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+}

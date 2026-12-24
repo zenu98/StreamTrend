@@ -40,7 +40,7 @@ export function StreamerAudienceSection({ data }: { data: StreamerAudience }) {
           style={{ background: "var(--chart-1)" }}
         />
         시청자 구성
-        <span className="text-xs font-normal text-muted-foreground">추정</span>
+        <span className="text-xs font-normal text-muted-foreground"></span>
       </h2>
 
       <p className="text-xs text-muted-foreground">
