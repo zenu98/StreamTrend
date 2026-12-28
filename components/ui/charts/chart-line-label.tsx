@@ -1,5 +1,6 @@
 "use client";
 
+import { toShortDate } from "@/lib/utils";
 import Image from "next/image";
 import {
   CartesianGrid,
@@ -49,7 +50,7 @@ function CustomTooltip({
 
   return (
     <div className="rounded-lg border border-white/10 bg-black/80 backdrop-blur-sm px-3 py-2 text-xs space-y-1.5">
-      <p className="text-white/50">{label}</p>
+      <p className="text-white/50">{toShortDate(label)}</p>
       <p className="text-white font-semibold text-sm">
         {Number(value).toLocaleString()}
         {valueLabel}
@@ -83,7 +84,6 @@ function CustomTooltip({
 
 type Props = TimeSeriesChartProps & {
   topStreamersByDate?: Record<string, TopStreamer[]>;
-  hasLiveData?: boolean;
 };
 
 export function ChartLineLabel({
@@ -92,25 +92,14 @@ export function ChartLineLabel({
   data,
   dataKey,
   topStreamersByDate,
-  hasLiveData,
 }: Props) {
-  const chartData = data.map((d, i) => {
-    const isLast = hasLiveData && i === data.length - 1;
-    const isSecondLast = hasLiveData && i === data.length - 2;
-    return {
-      date: d.date,
-      value: isLast ? undefined : d[dataKey],
-      valueLive: isSecondLast || isLast ? d[dataKey] : undefined,
-    };
-  });
+  const chartData = data.map((d) => ({ date: d.date, value: d[dataKey] }));
   const valueLabel =
     dataKey === "totalViewers"
       ? "시청자"
       : dataKey === "broadcastCount"
         ? " 개"
         : " 명";
-  const confirmedData = hasLiveData ? chartData.slice(0, -1) : chartData;
-  const livePoint = hasLiveData ? chartData.slice(-2) : []; // 마지막 확정 + 오늘
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -137,6 +126,7 @@ export function ChartLineLabel({
                 axisLine={false}
                 tickMargin={8}
                 tick={{ fontSize: 10 }}
+                tickFormatter={toShortDate}
                 interval="preserveStartEnd"
               />
               <YAxis
@@ -163,21 +153,7 @@ export function ChartLineLabel({
                 strokeWidth={2}
                 dot={false}
                 activeDot={{ r: 6 }}
-                connectNulls={false}
               />
-              {/* 점선 — 마지막 확정 포인트부터 오늘까지 */}
-              {hasLiveData && (
-                <Line
-                  dataKey="valueLive"
-                  type="monotone"
-                  stroke="var(--color-value)"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  dot={false}
-                  activeDot={{ r: 6 }}
-                  connectNulls
-                />
-              )}
             </LineChart>
           </ChartContainer>
         )}

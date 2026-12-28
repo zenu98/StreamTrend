@@ -13,6 +13,7 @@ type Props = {
     categoryId: string;
     concurrentViewers: number;
     broadcastCount: number;
+    avgBroadcastCount: number;
   }[];
 };
 
@@ -38,6 +39,7 @@ export function GameScoreCard({ categoryId, allRows, allGames }: Props) {
   const currentGame = allGames.find((g) => g.categoryId === categoryId);
   const currentViewers = currentGame?.concurrentViewers ?? 0;
   const currentBroadcast = currentGame?.broadcastCount ?? 0;
+  const avgBroadcast = currentGame?.avgBroadcastCount ?? 0;
 
   const viewerValues = allGames.map((g) => g.concurrentViewers);
   const broadcastValues = allGames.map((g) => g.broadcastCount);
@@ -87,6 +89,7 @@ export function GameScoreCard({ categoryId, allRows, allGames }: Props) {
         <p className="text-sm font-semibold text-muted-foreground">
           스트림트렌드 인기 점수
         </p>
+        <span className="text-xs text-muted-foreground">최근 7일 평균</span>
         <div className="relative group">
           <Info className="w-4 h-4 text-muted-foreground cursor-help" />
           <div className="absolute left-0 top-full mt-2 w-80 p-3 rounded-lg bg-white/10 backdrop-blur-sm text-xs text-white/70 hidden group-hover:block z-10 space-y-2">
@@ -120,9 +123,16 @@ export function GameScoreCard({ categoryId, allRows, allGames }: Props) {
 
         <div className="flex-1 space-y-3">
           <div>
-            <div className="flex justify-between mb-1">
-              <span className="text-xs text-muted-foreground">시청자</span>
-              <span className="text-xs font-medium">{viewerPercentile}점</span>
+            <div className="flex items-baseline justify-between gap-3 mb-1">
+              <span className="text-xs text-muted-foreground">평균 시청자</span>
+              <span className="flex items-baseline gap-2">
+                <span className="text-xs  text-muted-foreground  tabular-nums">
+                  {currentViewers.toLocaleString()}명
+                </span>
+                <span className="text-xs font-medium tabular-nums">
+                  {viewerPercentile}점
+                </span>
+              </span>
             </div>
             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
               <div
@@ -135,9 +145,18 @@ export function GameScoreCard({ categoryId, allRows, allGames }: Props) {
             </div>
           </div>
           <div>
-            <div className="flex justify-between mb-1">
-              <span className="text-xs text-muted-foreground">방송 수</span>
-              <span className="text-xs font-medium">{countPercentile}점</span>
+            <div className="flex items-baseline justify-between gap-3 mb-1">
+              <span className="text-xs text-muted-foreground">
+                평균 방송 수
+              </span>
+              <span className="flex items-baseline gap-2">
+                <span className="text-xs text-muted-foreground  tabular-nums">
+                  {avgBroadcast.toLocaleString()}개
+                </span>
+                <span className="text-xs font-medium tabular-nums">
+                  {countPercentile}점
+                </span>
+              </span>
             </div>
             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
               <div

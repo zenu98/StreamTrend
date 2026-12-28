@@ -400,6 +400,9 @@ export async function get7DaysAllGames() {
     concurrentViewers:
       d.snapshotCount > 0 ? Math.round(d.totalViewers / d.snapshotCount) : 0,
     broadcastCount: d.broadcastCount,
+    // broadcastCount는 스냅샷마다 더해진 누적값이라, 화면에 보여줄 땐 평균을 사용
+    avgBroadcastCount:
+      d.snapshotCount > 0 ? Math.round(d.broadcastCount / d.snapshotCount) : 0,
     posterImageUrl: posterMap.get(d.liveCategory)?.posterImageUrl ?? null,
     dailyViewers: d.dailyViewers,
   }));

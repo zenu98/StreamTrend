@@ -1,8 +1,33 @@
+import { format } from "date-fns";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+// 연도까지 포함한 KST 날짜 "YYYY-MM-DD". 날짜를 비교하거나 정렬할 땐 이걸 쓴다.
+// ("MM-DD"는 해가 바뀌면 "12-27" > "01-02"가 되어 순서가 틀어짐)
+export function toKSTFullDateString(date: Date): string {
+  return new Date(date.getTime() + 9 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+// 화면 표시용: "YYYY-MM-DD" → "MM-DD"
+export function toShortDate(date: string): string {
+  return date.slice(5);
+}
+
+// 달력에서 고른 기간(from~to, 양 끝 포함)에 드는 행만 남김. row.date는 "YYYY-MM-DD"
+export function filterByDateRange<T extends { date: string }>(
+  rows: T[],
+  range: { from?: Date; to?: Date } | undefined,
+): T[] {
+  if (!range?.from || !range?.to) return rows;
+  const from = format(range.from, "yyyy-MM-dd");
+  const to = format(range.to, "yyyy-MM-dd");
+  return rows.filter((r) => r.date >= from && r.date <= to);
 }
 
 export function toKSTDateString(date: Date): string {

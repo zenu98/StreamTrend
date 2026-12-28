@@ -1,3 +1,5 @@
+import { LoadingLabel } from "./LoadingLabel";
+
 type Props = {
   label?: string;
   className?: string;
@@ -8,10 +10,7 @@ const LINE = "M4 46 L22 36 L38 40 L56 22 L72 28 L90 12 L116 18";
 // 선 아래 영역: 선을 따라간 뒤 바닥으로 내려와 닫기
 const AREA = `${LINE} L116 56 L4 56 Z`;
 
-export function LoadingChart({
-  label = "불러오는 중...",
-  className = "",
-}: Props) {
+export function LoadingChart({ label, className = "" }: Props) {
   return (
     <div
       role="status"
@@ -83,7 +82,12 @@ export function LoadingChart({
         />
       </svg>
 
-      {label && <p className="text-xs text-white/40">{label}</p>}
+      {/* label을 직접 넘기면 고정 문구, 없으면 시간에 따라 바뀌는 문구 */}
+      {label ? (
+        <p className="text-xs text-white/40">{label}</p>
+      ) : (
+        <LoadingLabel />
+      )}
     </div>
   );
 }

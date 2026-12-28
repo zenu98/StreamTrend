@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { format } from "date-fns";
 import { DateRange } from "react-day-picker";
 import { ChartLineLabel } from "@/components/ui/charts/chart-line-label";
-import { getTodayLabel } from "@/lib/utils";
+import { filterByDateRange } from "@/lib/utils";
 
 type Row = {
   date: string;
@@ -21,7 +20,6 @@ type Props = {
   allRows: Row[];
   dateRange: DateRange | undefined;
   metric: Metric;
-  liveStats?: { currentViewers: number; currentCount: number };
   topStreamersByDate?: Record<
     string,
     {
@@ -43,36 +41,12 @@ export function GameTrendChart({
   allRows = [],
   dateRange,
   metric,
-  liveStats,
   topStreamersByDate,
 }: Props) {
-  const filtered = useMemo(() => {
-    let rows = allRows;
-    if (dateRange?.from && dateRange?.to) {
-      const from = format(dateRange.from, "MM-dd");
-      const to = format(dateRange.to, "MM-dd");
-      rows = rows.filter((r) => r.date >= from && r.date <= to);
-    }
-
-    if (liveStats) {
-      const today = getTodayLabel();
-      const liveRow = {
-        date: today,
-        totalViewers: liveStats.currentViewers,
-        concurrentViewers: liveStats.currentViewers,
-        broadcastCount: liveStats.currentCount,
-        maxViewers: liveStats.currentViewers,
-        peakViewers: liveStats.currentViewers,
-      };
-      const idx = rows.findIndex((r) => r.date === today);
-      rows =
-        idx >= 0
-          ? [...rows.slice(0, idx), liveRow, ...rows.slice(idx + 1)]
-          : [...rows, liveRow];
-    }
-
-    return rows;
-  }, [allRows, dateRange, liveStats]);
+  const filtered = useMemo(
+    () => filterByDateRange(allRows, dateRange),
+    [allRows, dateRange],
+  );
 
   return (
     <div className="space-y-4">
@@ -86,7 +60,6 @@ export function GameTrendChart({
             data={filtered}
             dataKey={metric}
             topStreamersByDate={topStreamersByDate}
-            hasLiveData={!!liveStats}
           />
           <ChartLineLabel
             title="방송 수"

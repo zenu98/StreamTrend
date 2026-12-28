@@ -3,8 +3,9 @@ import { cacheLife } from "next/cache";
 import { chzzkFetch } from "@/lib/chatStats";
 import { getBusinessWeekInfo, getKSTBusinessDate } from "@/lib/utils";
 import { SUBCULTURE_GAME_IDS } from "./data/subculture";
-
+import { MANUAL_REPLAYS } from "./data/manualReplays";
 const CHZZK_API = "https://api.chzzk.naver.com/service";
+const SUBCULTURE_IDS = new Set<string>(SUBCULTURE_GAME_IDS);
 const DAY = 24 * 60 * 60 * 1000;
 
 const TARGET_GAMES = 30; // 수집할 게임 수 (최근 7일 시청 총량 상위)
@@ -14,8 +15,8 @@ const FIRST_RUN_MAX_PAGES = 60;
 const OVERLAP_MS = 60 * 60 * 1000; // 지난번 지점과 1시간 겹쳐 받아 경계 누락 방지
 const MAX_PAGES_PER_GAME = 20; // 게임 하나에 한 번에 최대 20페이지(400개)
 const DELAY_MS = 1000;
-const KEEP_PER_WEEK = 30; // 게임별·주차별 상위 20개만 보관
-const SHOW_WEEKS = 8; // 화면에는 최근 8주까지
+const KEEP_PER_WEEK = 50; // 게임별·주차별 상위 50개만 보관
+const REPLAY_PAGE_SIZE = 10; // 화면에서 한 번에 불러오는 개수
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -39,7 +40,7 @@ export async function getTargetGames(): Promise<string[]> {
   return [...ordered, ...ids.filter((id) => !ordered.includes(id))];
 }
 
-// 게임 하나의 다시보기를 최신순으로 넘기며 저장하고, 주차별 상위 20개만 남김
+// 게임 하나의 다시보기를 최신순으로 넘기며 저장하고, 주차별 상위 KEEP_PER_WEEK개만 남김
 export async function collectCategoryReplays(categoryId: string) {
   const state = await prisma.replayCollectState.findUnique({
     where: { categoryId },
@@ -110,8 +111,8 @@ export async function collectCategoryReplays(categoryId: string) {
     await sleep(DELAY_MS);
   }
 
-  // 주차(06:00 기준 영업일, 월요일 시작)별로 livePv 상위 20개만 남기고 삭제
-  // livePv는 고정값이라, 한 번 20위 밖으로 밀린 영상은 다시 들어올 수 없음
+  // 주차(06:00 기준 영업일, 월요일 시작)별로 livePv 상위 KEEP_PER_WEEK개만 남기고 삭제
+  // livePv는 고정값이라, 한 번 순위 밖으로 밀린 영상은 다시 들어올 수 없음
   const pruned = await prisma.$executeRaw`
     DELETE FROM "ReplayVideo"
     WHERE "categoryId" = ${categoryId}
@@ -155,24 +156,65 @@ export type PopularReplay = {
   adult: boolean;
 };
 
-export type PopularReplayWeek = {
-  key: string;
-  label: string; // "12월 1주차"
-  range: string; // "11.30 ~ 12.6"
-  videos: PopularReplay[];
+export type ReplayWeek = {
+  start: string; // 그 주 월요일 "2026-12-28" (조회할 때 쓰는 값)
+  year: number;
+  month: number;
+  weekNo: number;
+  range: string; // "12.28 ~ 1.3"
 };
 
-// 최근 8주를 주차별로 묶어, 주마다 라이브 조회수 상위 20개 (최근 주가 앞)
-export async function getPopularReplaysByWeek(
+// 영상이 있는 주차 목록 (오래된 주 → 최근 주). 영상 자체는 가져오지 않음
+export async function getReplayWeeks(
   categoryId: string,
-): Promise<PopularReplayWeek[]> {
+): Promise<ReplayWeek[]> {
   "use cache";
   cacheLife("statsTime");
 
-  const since = new Date(Date.now() - SHOW_WEEKS * 7 * DAY);
-  const rows = await prisma.replayVideo.findMany({
-    where: { categoryId, startedAt: { gte: since } },
-    orderBy: { livePv: "desc" },
+  // 수집 대상이 아닌 게임은 예전에 저장된 영상이 DB에 남아 있어도 보여주지 않음
+  if (!SUBCULTURE_IDS.has(categoryId)) return [];
+
+  // +3시간 = KST(+9)에서 영업일 경계(06:00)를 뺀 값. 월요일 시작으로 묶음
+  const rows = await prisma.$queryRaw<{ start: string }[]>`
+    SELECT DISTINCT to_char(
+      date_trunc('week', "startedAt" + INTERVAL '3 hours'), 'YYYY-MM-DD'
+    ) AS start
+    FROM "ReplayVideo"
+    WHERE "categoryId" = ${categoryId}
+    ORDER BY start
+  `;
+
+  return rows.map(({ start }) => {
+    const info = getBusinessWeekInfo(getWeekStartDate(start));
+    const [year, month, weekNo] = info.key.split("-").map(Number);
+    return { start, year, month, weekNo, range: info.range };
+  });
+}
+
+export type ReplayPage = { videos: PopularReplay[]; hasMore: boolean };
+
+// 한 주의 라이브 조회수 순 영상을 offset번째부터 10개.
+// weekStart는 그 주 월요일 "YYYY-MM-DD"
+export async function getPopularReplaysOfWeek(
+  categoryId: string,
+  weekStart: string,
+  offset = 0,
+): Promise<ReplayPage> {
+  "use cache";
+  cacheLife("statsTime");
+
+  if (!SUBCULTURE_IDS.has(categoryId)) return { videos: [], hasMore: false };
+
+  const from = getWeekStartDate(weekStart);
+  const found = await prisma.replayVideo.findMany({
+    where: {
+      categoryId,
+      startedAt: { gte: from, lt: new Date(from.getTime() + 7 * DAY) },
+    },
+    // 조회수가 같을 때도 순서가 항상 같아야 페이지가 겹치지 않음
+    orderBy: [{ livePv: "desc" }, { videoNo: "asc" }],
+    skip: offset,
+    take: REPLAY_PAGE_SIZE + 1, // 하나 더 가져와서 다음이 있는지 확인
     select: {
       videoNo: true,
       channelId: true,
@@ -186,6 +228,8 @@ export async function getPopularReplaysByWeek(
     },
   });
 
+  const rows = found.slice(0, REPLAY_PAGE_SIZE);
+
   // 프로필 사진은 Streamer 테이블에서 (FK 없이 channelId로 맞춤)
   const streamers = await prisma.streamer.findMany({
     where: { channelId: { in: [...new Set(rows.map((r) => r.channelId))] } },
@@ -195,23 +239,76 @@ export async function getPopularReplaysByWeek(
     streamers.map((s) => [s.channelId, s.channelImageUrl]),
   );
 
-  const weeks = new Map<string, PopularReplayWeek & { sortKey: number }>();
-  for (const r of rows) {
-    const w = getBusinessWeekInfo(r.startedAt);
-    const g = weeks.get(w.key) ?? { ...w, videos: [], sortKey: 0 };
-    if (g.videos.length < KEEP_PER_WEEK) {
-      const { channelId, ...rest } = r;
-      g.videos.push({
-        ...rest,
-        channelImageUrl: imageMap.get(channelId) ?? null,
-        startedAt: r.startedAt.toISOString(),
-      });
+  return {
+    videos: rows.map(({ channelId, ...r }) => ({
+      ...r,
+      channelImageUrl: imageMap.get(channelId) ?? null,
+      startedAt: r.startedAt.toISOString(),
+    })),
+    hasMore: found.length > REPLAY_PAGE_SIZE,
+  };
+}
+
+// 한 주의 시작 시각: 월요일 06:00 KST
+function getWeekStartDate(weekStart: string): Date {
+  return new Date(`${weekStart}T06:00:00+09:00`);
+}
+
+// 직접 지정한 다시보기를 넣기 (이미 있으면 건너뜀)
+export async function collectManualReplays() {
+  const failed: { videoNo: number; reason: string }[] = [];
+  if (MANUAL_REPLAYS.length === 0) return { added: 0, failed };
+
+  const existing = new Set(
+    (
+      await prisma.replayVideo.findMany({
+        where: { videoNo: { in: MANUAL_REPLAYS.map((m) => m.videoNo) } },
+        select: { videoNo: true },
+      })
+    ).map((r) => r.videoNo),
+  );
+
+  let added = 0;
+  for (const m of MANUAL_REPLAYS) {
+    if (existing.has(m.videoNo)) continue;
+
+    const res = await chzzkFetch(`${CHZZK_API}/v2/videos/${m.videoNo}`);
+    if (!res.ok) {
+      failed.push({ videoNo: m.videoNo, reason: `http ${res.status}` });
+      continue;
     }
-    g.sortKey = Math.max(g.sortKey, r.startedAt.getTime());
-    weeks.set(w.key, g);
+    const v = (await res.json()).content;
+
+    if (!v?.channel?.channelId || !v.duration || !v.publishDateAt) {
+      failed.push({ videoNo: m.videoNo, reason: "missing-fields" });
+      continue;
+    }
+    if (typeof v.livePv !== "number") {
+      failed.push({ videoNo: m.videoNo, reason: "no-livePv" });
+      continue;
+    }
+
+    const publishDate = new Date(v.publishDateAt);
+    await prisma.replayVideo.create({
+      data: {
+        videoNo: m.videoNo,
+        channelId: v.channel.channelId,
+        channelName: v.channel.channelName,
+        videoTitle: v.videoTitle,
+        thumbnailUrl: v.adult ? null : (v.thumbnailImageUrl ?? null),
+        categoryId: m.categoryId, // 실제 카테고리 대신 지정한 게임으로 저장
+        categoryValue: v.videoCategoryValue ?? null,
+        publishDate,
+        startedAt: new Date(publishDate.getTime() - v.duration * 1000),
+        durationSec: v.duration,
+        livePv: v.livePv,
+        readCount: v.readCount ?? 0,
+        adult: !!v.adult,
+      },
+    });
+    added++;
+    await sleep(DELAY_MS);
   }
 
-  return [...weeks.values()]
-    .sort((a, b) => b.sortKey - a.sortKey)
-    .map(({ sortKey: _, ...w }) => w);
+  return { added, failed };
 }

@@ -8,6 +8,7 @@ import { GameTrendChart } from "@/components/game/GameTrendChart";
 import { GameCompareChart } from "@/components/game/GameCompareChart";
 import { DateRangePicker } from "@/components/shared/DateRangePicker";
 import { UnderlineTabs } from "../shared/UnderlineTabs";
+import { getKSTLocalDate } from "@/lib/utils";
 
 type Row = {
   date: string;
@@ -35,10 +36,6 @@ type Props = {
   defaultGame: string;
   defaultCategoryId: string;
   allCategories: Category[];
-  liveStats?: {
-    currentViewers: number;
-    currentCount: number;
-  };
   topStreamersByDate?: Record<string, TopStreamer[]>;
 };
 
@@ -58,6 +55,11 @@ const presets = [
   { label: "14일", days: 14 },
   { label: "30일", days: 30 },
 ];
+
+// 오늘은 아직 집계 전이라 빼고, 어제까지 days일
+function getRecentRange(days: number): DateRange {
+  return { from: getKSTLocalDate(-days), to: getKSTLocalDate(-1) };
+}
 
 function SegmentedControl<T extends string>({
   options,
@@ -102,16 +104,13 @@ export function GameChartTabs({
   defaultGame,
   defaultCategoryId,
   allCategories,
-  liveStats,
   topStreamersByDate,
 }: Props) {
   const [active, setActive] = useState<"single" | "compare">("single");
   const [metric, setMetric] = useState<Metric>("concurrentViewers");
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
-    const from = new Date();
-    from.setDate(from.getDate() - 7);
-    return { from, to: new Date() };
-  });
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() =>
+    getRecentRange(7),
+  );
   const [selected, setSelected] = useState<string[]>(() =>
     defaultGame ? [defaultGame] : [],
   );
@@ -121,12 +120,7 @@ export function GameChartTabs({
       ? differenceInCalendarDays(dateRange.to, dateRange.from) + 1
       : null;
 
-  const applyPreset = (days: number) => {
-    const to = new Date();
-    const from = new Date();
-    from.setDate(from.getDate() - (days - 1));
-    setDateRange({ from, to });
-  };
+  const applyPreset = (days: number) => setDateRange(getRecentRange(days));
 
   return (
     <div className="space-y-5">
@@ -192,7 +186,6 @@ export function GameChartTabs({
           allRows={allRows}
           dateRange={dateRange}
           metric={metric}
-          liveStats={liveStats}
           topStreamersByDate={topStreamersByDate}
         />
       ) : (

@@ -66,7 +66,7 @@ function InsightCard({
     >
       <Poster game={game} size={48} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold">
           {icon}
           {label}
         </p>
@@ -149,7 +149,7 @@ export function StreamerGameInsights({ games }: { games: GameInsightRow[] }) {
           value={`평균 ${mostWatched.avgViewers.toLocaleString()}명`}
         />
         <InsightCard
-          label="최고 시청자 1st"
+          label="최고 시청자"
           icon={<Trophy className="h-3.5 w-3.5" />}
           game={peak}
           value={`최고 ${peak.maxViewers.toLocaleString()}명`}
@@ -226,7 +226,7 @@ export function StreamerGameInsights({ games }: { games: GameInsightRow[] }) {
 
                 {/* 내용 (아래쪽) */}
                 <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-3">
-                  <p className="truncate text-xs font-medium text-white/80">
+                  <p className="truncate text-xs font-medium text-white/90">
                     {g.category}
                   </p>
 

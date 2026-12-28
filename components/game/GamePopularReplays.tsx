@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { Eye } from "lucide-react";
-import { MonthWeekFilterTab } from "@/components/ui/month-week-tab";
-import type { PopularReplayWeek } from "@/lib/replays";
-const PREVIEW_COUNT = 10;
+import { ReplayWeekPicker } from "@/components/game/ReplayWeekPicker";
+import type { ReplayPage, ReplayWeek } from "@/lib/replays";
+
+const PAGE_SIZE = 10;
 
 function formatDuration(sec: number) {
   const h = Math.floor(sec / 3600);
@@ -24,36 +25,76 @@ function formatCount(n: number) {
     : n.toLocaleString();
 }
 
-const navBtn =
-  "flex h-9 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2.5 text-sm font-medium text-white transition-colors hover:bg-white/20 active:bg-white/25 disabled:bg-white/[0.03] disabled:text-white/20 disabled:hover:bg-white/[0.03]";
+type Props = {
+  categoryId: string;
+  weeks: ReplayWeek[]; // 오래된 주 → 최근 주
+  latestPage: ReplayPage; // 가장 최근 주의 첫 10개
+};
 
-export function GamePopularReplays({ weeks }: { weeks: PopularReplayWeek[] }) {
-  // 주차를 월별로 묶기 (오래된 달 → 최근 달, 각 달 안에서도 1주차 → 마지막 주차)
-  const groups = useMemo(() => {
-    const byMonth = new Map<
-      string,
-      { label: string; weeks: { label: string; week: PopularReplayWeek }[] }
-    >();
-    for (const w of [...weeks].reverse()) {
-      const [year, month, weekNo] = w.key.split("-"); // "2026-12-3"
-      const monthKey = `${year}-${month}`;
-      const g = byMonth.get(monthKey) ?? { label: `${month}월`, weeks: [] };
-      g.weeks.push({ label: `${weekNo}주차`, week: w });
-      byMonth.set(monthKey, g);
+type WeekState = ReplayPage & { status: "idle" | "loading" | "error" };
+
+const EMPTY_WEEK: WeekState = { videos: [], hasMore: false, status: "loading" };
+
+export function GamePopularReplays({ categoryId, weeks, latestPage }: Props) {
+  const lastIndex = weeks.length - 1;
+  const [index, setIndex] = useState(lastIndex);
+  const [shown, setShown] = useState(PAGE_SIZE); // 화면에 보여줄 개수
+  // 불러온 영상을 주차별로 쌓아 둠 (다시 돌아오거나 접었다 펴도 재요청 없음)
+  const [loaded, setLoaded] = useState<Record<string, WeekState>>({
+    [weeks[lastIndex].start]: { ...latestPage, status: "idle" },
+  });
+
+  const week = weeks[index];
+  const { videos, hasMore, status } = loaded[week.start] ?? EMPTY_WEEK;
+  const visible = videos.slice(0, shown);
+  const canShowMore = videos.length > shown || hasMore;
+
+  // 그 주의 영상을 offset번째부터 10개 더 불러와 뒤에 붙임
+  async function load(start: string, offset: number) {
+    const update = (fn: (prev: WeekState) => WeekState) =>
+      setLoaded((all) => ({ ...all, [start]: fn(all[start] ?? EMPTY_WEEK) }));
+
+    update((prev) => ({ ...prev, status: "loading" }));
+    try {
+      const params = new URLSearchParams({
+        category: categoryId,
+        week: start,
+        offset: String(offset),
+      });
+      const res = await fetch(`/api/popular-replays?${params}`);
+      if (!res.ok) throw new Error(`http ${res.status}`);
+      const page: ReplayPage = await res.json();
+      update((prev) => {
+        // 그사이 순위가 바뀌어 같은 영상이 또 올 수 있으니 중복은 제외
+        const seen = new Set(prev.videos.map((v) => v.videoNo));
+        const added = page.videos.filter((v) => !seen.has(v.videoNo));
+        return {
+          videos: [...prev.videos, ...added],
+          hasMore: page.hasMore,
+          status: "idle",
+        };
+      });
+    } catch {
+      update((prev) => ({ ...prev, status: "error" }));
     }
-    return [...byMonth.values()];
-  }, [weeks]);
+  }
 
-  // 처음엔 가장 최근 달의 가장 최근 주차
-  const [sel, setSel] = useState(() => ({
-    m: groups.length - 1,
-    w: (groups[groups.length - 1]?.weeks.length ?? 1) - 1,
-  }));
-  const [showAll, setShowAll] = useState(false);
+  function selectWeek(next: number) {
+    setIndex(next);
+    setShown(PAGE_SIZE);
+    const { start } = weeks[next];
+    const state = loaded[start];
+    if (!state || (state.status === "error" && state.videos.length === 0)) {
+      load(start, 0);
+    }
+  }
 
-  if (weeks.length === 0) return null;
-  const week = groups[sel.m]?.weeks[sel.w]?.week ?? weeks[0];
-  const visible = showAll ? week.videos : week.videos.slice(0, PREVIEW_COUNT);
+  function showMore() {
+    // 실패 후 다시 누른 경우엔 개수를 또 늘리지 않음
+    const next = status === "error" ? shown : shown + PAGE_SIZE;
+    setShown(next);
+    if (videos.length < next && hasMore) load(week.start, videos.length);
+  }
 
   return (
     <div className="space-y-4">
@@ -72,21 +113,33 @@ export function GamePopularReplays({ weeks }: { weeks: PopularReplayWeek[] }) {
 
       {/* 월/주차 선택 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <MonthWeekFilterTab
-          groups={groups}
-          monthIndex={sel.m}
-          weekIndex={sel.w}
-          onChange={(m, w) => {
-            setSel({ m, w });
-            setShowAll(false);
-          }}
-        />
+        <ReplayWeekPicker weeks={weeks} index={index} onChange={selectWeek} />
         <p className="text-xs font-semibold text-muted-foreground underline underline-offset-4">
           {week.range}
         </p>
       </div>
 
+      {status === "error" && videos.length === 0 && (
+        <div className="flex flex-col items-center gap-3 rounded-xl bg-white/[0.02] py-16 text-sm text-muted-foreground">
+          <p>영상을 불러오지 못했어요</p>
+          <button
+            onClick={() => load(week.start, 0)}
+            className="rounded-lg border px-4 py-2 font-medium hover:bg-muted/50 hover:text-foreground"
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-x-4 gap-y-6 min-[500px]:grid-cols-2 min-[900px]:grid-cols-3 lg:grid-cols-4">
+        {status === "loading" &&
+          videos.length === 0 &&
+          Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="animate-pulse">
+              <div className="aspect-video w-full rounded-xl bg-white/5" />
+              <div className="mt-3 h-10 rounded-lg bg-white/5" />
+            </div>
+          ))}
         {visible.map((v, i) => (
           <a
             key={v.videoNo}
@@ -159,12 +212,19 @@ export function GamePopularReplays({ weeks }: { weeks: PopularReplayWeek[] }) {
         ))}
       </div>
 
-      {week.videos.length > PREVIEW_COUNT && (
+      {videos.length > 0 && (canShowMore || shown > PAGE_SIZE) && (
         <button
-          onClick={() => setShowAll((s) => !s)}
-          className="w-full rounded-lg border py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+          disabled={status === "loading"}
+          onClick={canShowMore ? showMore : () => setShown(PAGE_SIZE)}
+          className="w-full rounded-lg border py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:pointer-events-none disabled:opacity-60"
         >
-          {showAll ? "접기" : `${week.videos.length}위까지 보기`}
+          {status === "loading"
+            ? "불러오는 중..."
+            : status === "error"
+              ? "불러오지 못했어요 · 다시 시도"
+              : canShowMore
+                ? "더보기"
+                : "접기"}
         </button>
       )}
     </div>

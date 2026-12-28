@@ -1,6 +1,10 @@
 import { NextRequest } from "next/server";
 import { resetChzzkFailures, ChzzkBlockedError } from "@/lib/chatStats";
-import { collectCategoryReplays, getTargetGames } from "@/lib/replays";
+import {
+  collectCategoryReplays,
+  collectManualReplays,
+  getTargetGames,
+} from "@/lib/replays";
 
 export const maxDuration = 300;
 
@@ -43,11 +47,19 @@ export async function GET(request: NextRequest) {
       results.push({ categoryId, status: "error" });
     }
   }
-
+  let manual: Awaited<ReturnType<typeof collectManualReplays>> | null = null;
+  if (!blocked && !only) {
+    try {
+      manual = await collectManualReplays();
+    } catch (e) {
+      console.error("[replays] manual", e);
+    }
+  }
   return Response.json({
     blocked,
     elapsedSec: Math.round((Date.now() - startedAt) / 1000),
     totalRequests: results.reduce((s, r) => s + (r.requests ?? 0), 0),
     results,
+    manual,
   });
 }

@@ -1,7 +1,8 @@
+import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cacheLife, cacheTag } from "next/cache";
 import { getLives } from "./lives";
-import { toKSTDateString } from "./utils";
+import { getKSTBusinessDate, toKSTFullDateString } from "./utils";
 import { BROADCAST_CHANNEL_IDS } from "./data/channel";
 
 export async function getGameCategoryInfo(categoryId: string) {
@@ -143,7 +144,7 @@ export async function getGameLiveStats(categoryId: string) {
   };
 }
 /**
- * 같은 KST 날짜("MM-DD")로 묶이는 row들을 병합한다.
+ * 같은 KST 날짜("YYYY-MM-DD")로 묶이는 row들을 병합한다.
  * 수동 테스트 등으로 같은 날짜 범위에 summarize가 중복 실행되어
  * DailySummary에 부분 데이터 row가 여러 개 쌓인 경우를 화면 표시 단계에서 흡수하기 위함.
  * DB의 원본 row는 건드리지 않음.
@@ -170,7 +171,7 @@ function mergeRowsByKSTDate(
   >();
 
   for (const r of rows) {
-    const key = toKSTDateString(r.date);
+    const key = toKSTFullDateString(r.date);
     const prev = mergedMap.get(key);
     mergedMap.set(key, {
       totalViewers: (prev?.totalViewers ?? 0) + r.totalViewers,
@@ -197,78 +198,56 @@ function mergeRowsByKSTDate(
     }));
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CHART_DAYS = 365;
+
+// 오늘(KST 영업일)로부터 days일 전 KST 자정
+function getKSTDaysAgo(days: number): Date {
+  const kst = getKSTBusinessDate();
+  kst.setUTCHours(0, 0, 0, 0);
+  return new Date(kst.getTime() - days * DAY_MS - 9 * 60 * 60 * 1000);
+}
+
 export async function getGameStats(categoryId: string) {
   "use cache";
   cacheLife("statsTime");
   const isNonGame = NON_GAME_CATEGORY_IDS.has(categoryId);
-  const now = new Date();
-  const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  if (kstNow.getUTCHours() < 6) {
-    kstNow.setUTCDate(kstNow.getUTCDate() - 1);
-  }
-  kstNow.setUTCHours(0, 0, 0, 0);
+  const where = {
+    liveCategory: categoryId,
+    ...(isNonGame ? {} : { categoryType: "GAME" }),
+  };
 
-  const fromYear = new Date(
-    Date.UTC(kstNow.getUTCFullYear(), 0, 1) - 9 * 60 * 60 * 1000,
-  );
+  // 차트는 최근 1년, 역대 최고 기록은 기간 제한 없이 조회
+  const [rows, maxViewersRow] = await Promise.all([
+    prisma.dailySummary.findMany({
+      where: { ...where, date: { gte: getKSTDaysAgo(CHART_DAYS) } },
+      orderBy: { date: "asc" },
+    }),
+    prisma.dailySummary.findFirst({
+      where,
+      orderBy: [{ maxViewers: "desc" }, { date: "asc" }],
+      select: { maxViewers: true, date: true },
+    }),
+  ]);
 
-  const rows = await prisma.dailySummary.findMany({
-    where: {
-      liveCategory: categoryId,
-      ...(isNonGame ? {} : { categoryType: "GAME" }),
-      date: { gte: fromYear },
-    },
-    orderBy: { date: "asc" },
-  });
-
-  const maxViewers =
-    rows.length > 0 ? Math.max(...rows.map((r) => r.maxViewers)) : 0;
-  const maxViewersRow = rows.find((r) => r.maxViewers === maxViewers);
+  const maxViewers = maxViewersRow?.maxViewers ?? 0;
   const maxViewersDate = maxViewersRow
-    ? new Date(maxViewersRow.date.getTime() + 9 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10)
+    ? toKSTFullDateString(maxViewersRow.date)
     : null;
 
   const peakViewers =
     rows.length > 0 ? Math.max(...rows.map((r) => r.peakViewers)) : 0;
 
-  const allTimeTopStreamer = await prisma.streamerDailySummary.findFirst({
-    where: {
-      liveCategory: categoryId,
-      ...(isNonGame ? {} : { categoryType: "GAME" }),
-    },
-    orderBy: { maxViewers: "desc" },
-    select: {
-      channelId: true,
-      channelName: true,
-      channelImageUrl: true,
-      maxViewers: true,
-      date: true,
-      liveTitle: true,
-    },
-  });
-
   const allRows = mergeRowsByKSTDate(rows);
 
-  // 빠진 날짜 0으로 채우기
+  // 빠진 날짜 0으로 채우기 (1년 전 ~ 어제)
   const dateSet = new Set(allRows.map((r) => r.date));
-  const startDate = new Date(fromYear.getTime() + 9 * 60 * 60 * 1000);
-  startDate.setUTCHours(0, 0, 0, 0);
-
   const filledRows = [...allRows];
-  const yesterday = new Date(kstNow.getTime());
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-
-  for (
-    let d = new Date(startDate);
-    d <= yesterday;
-    d.setDate(d.getDate() + 1)
-  ) {
-    const dateStr = `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
-    if (!dateSet.has(dateStr)) {
+  for (let ago = CHART_DAYS; ago >= 1; ago--) {
+    const date = toKSTFullDateString(getKSTDaysAgo(ago));
+    if (!dateSet.has(date)) {
       filledRows.push({
-        date: dateStr,
+        date,
         totalViewers: 0,
         concurrentViewers: 0,
         broadcastCount: 0,
@@ -279,56 +258,58 @@ export async function getGameStats(categoryId: string) {
   }
 
   filledRows.sort((a, b) => (a.date > b.date ? 1 : -1));
-  const streamerRows = await prisma.streamerDailySummary.findMany({
-    where: {
-      liveCategory: categoryId,
-      ...(isNonGame ? {} : { categoryType: "GAME" }),
-      date: { gte: fromYear },
-    },
-    orderBy: { maxViewers: "desc" },
-    select: {
-      channelId: true,
-      channelName: true,
-      channelImageUrl: true,
-      maxViewers: true,
-      date: true,
-    },
-  });
-
-  const topStreamersByDate = new Map<
-    string,
-    {
-      channelId: string;
-      channelName: string;
-      channelImageUrl: string | null;
-      maxViewers: number;
-    }[]
-  >();
-
-  for (const r of streamerRows) {
-    const date = toKSTDateString(r.date); // "MM-DD" 형식
-    const list = topStreamersByDate.get(date) ?? [];
-    if (list.length < 3) {
-      list.push({
-        channelId: r.channelId,
-        channelName: r.channelName,
-        channelImageUrl: r.channelImageUrl ?? null,
-        maxViewers: r.maxViewers,
-      });
-      topStreamersByDate.set(date, list);
-    }
-  }
 
   return {
     isNonGame,
     maxViewers,
     maxViewersDate,
     peakViewers,
-    allTimeTopStreamer,
     allRows: filledRows,
-    topStreamersByDate: Object.fromEntries(topStreamersByDate),
   };
 }
+export type DailyTopStreamer = {
+  channelId: string;
+  channelName: string;
+  channelImageUrl: string | null;
+  maxViewers: number;
+};
+
+const TOP_STREAMERS_DAYS = 30;
+
+// 최근 30일의 날짜별 시청자 상위 3명 (추이 차트 툴팁용)
+// 더 오래된 날짜는 가져오지 않으므로 툴팁에 명단이 나오지 않는다.
+export async function getGameTopStreamersByDate(
+  categoryId: string,
+): Promise<Record<string, DailyTopStreamer[]>> {
+  "use cache";
+  cacheLife("statsTime");
+
+  const from = getKSTDaysAgo(TOP_STREAMERS_DAYS);
+  const typeFilter = NON_GAME_CATEGORY_IDS.has(categoryId)
+    ? Prisma.empty
+    : Prisma.sql`AND "categoryType" = 'GAME'`;
+
+  const rows = await prisma.$queryRaw<(DailyTopStreamer & { date: Date })[]>`
+    SELECT "channelId", "channelName", "channelImageUrl", "maxViewers", date
+    FROM (
+      SELECT "channelId", "channelName", "channelImageUrl", "maxViewers", date,
+        ROW_NUMBER() OVER (PARTITION BY date ORDER BY "maxViewers" DESC) AS rn
+      FROM "StreamerDailySummary"
+      WHERE "liveCategory" = ${categoryId} ${typeFilter}
+        AND date >= ${from}
+    ) t
+    WHERE rn <= 3
+    ORDER BY "maxViewers" DESC
+  `;
+
+  const byDate: Record<string, DailyTopStreamer[]> = {};
+  for (const { date, ...streamer } of rows) {
+    const list = (byDate[toKSTFullDateString(date)] ??= []);
+    if (list.length < 3) list.push(streamer);
+  }
+  return byDate;
+}
+
 export type TopStreamerEntry = {
   channelId: string;
   channelName: string;
@@ -338,12 +319,6 @@ export type TopStreamerEntry = {
   date: string;
   isTournament: boolean;
 };
-
-function toKSTFullDateString(date: Date): string {
-  return new Date(date.getTime() + 9 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-}
 
 export async function getGameTopStreamers(categoryId: string) {
   "use cache";

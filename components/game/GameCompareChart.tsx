@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { COLORS } from "@/lib/chart";
 import { useDebounce } from "@/hooks/useDebounce";
+import { filterByDateRange, toShortDate } from "@/lib/utils";
 
 type Metric = "concurrentViewers" | "maxViewers" | "peakViewers";
 
@@ -133,12 +134,10 @@ export function GameCompareChart({
   }, [dateRange]);
 
   // 기본 게임 날짜 필터링
-  const filteredDefaultRows = useMemo(() => {
-    if (!dateRange?.from || !dateRange?.to) return defaultRows;
-    const from = format(dateRange.from, "MM-dd");
-    const to = format(dateRange.to, "MM-dd");
-    return defaultRows.filter((r) => r.date >= from && r.date <= to);
-  }, [defaultRows, dateRange]);
+  const filteredDefaultRows = useMemo(
+    () => filterByDateRange(defaultRows, dateRange),
+    [defaultRows, dateRange],
+  );
 
   // 전체 날짜 목록
   const allDates = useMemo(() => {
@@ -208,6 +207,7 @@ export function GameCompareChart({
                 axisLine={false}
                 tickMargin={8}
                 tick={{ fontSize: 11 }}
+                tickFormatter={toShortDate}
                 interval="preserveStartEnd"
               />
               <YAxis
@@ -222,6 +222,7 @@ export function GameCompareChart({
                 content={
                   <ChartTooltipContent
                     indicator="line"
+                    labelFormatter={(label) => toShortDate(String(label))}
                     formatter={(value, name) => [
                       String(name),
                       `: ${Number(value).toLocaleString()}명`,

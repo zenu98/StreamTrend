@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { toKSTDateString } from "@/lib/utils";
+import { toKSTFullDateString } from "@/lib/utils";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -11,13 +11,15 @@ export async function GET(request: Request) {
     return Response.json({ error: "missing params" }, { status: 400 });
   }
 
-  const toDate = new Date(to);
-  toDate.setDate(toDate.getDate() + 1);
+  // DB의 date는 KST 자정이므로, 받은 날짜도 KST 자정으로 해석
+  const fromDate = new Date(`${from}T00:00:00+09:00`);
+  const toDate = new Date(`${to}T00:00:00+09:00`);
+  toDate.setUTCDate(toDate.getUTCDate() + 1);
 
   const rows = await prisma.dailySummary.findMany({
     where: {
       liveCategory: { in: games },
-      date: { gte: new Date(from), lt: toDate },
+      date: { gte: fromDate, lt: toDate },
     },
     orderBy: { date: "asc" },
   });
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
   >();
 
   for (const row of rows) {
-    const date = toKSTDateString(row.date);
+    const date = toKSTFullDateString(row.date);
     if (!gameMap.has(row.liveCategory)) {
       gameMap.set(row.liveCategory, new Map());
     }
@@ -50,7 +52,7 @@ export async function GET(request: Request) {
   }
 
   const allDates = [
-    ...new Set(rows.map((r) => toKSTDateString(r.date))),
+    ...new Set(rows.map((r) => toKSTFullDateString(r.date))),
   ].sort();
 
   const result = {

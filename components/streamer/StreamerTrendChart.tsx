@@ -195,7 +195,9 @@ export function StreamerTrendChart({ trendRows, liveTrendPoints = [] }: Props) {
   const [activeLivePoint, setActiveLivePoint] = useState<LiveTrendPoint | null>(
     null,
   );
-  const [metric, setMetric] = useState<Metric>("live");
+  const [metric, setMetric] = useState<Metric>(
+    liveTrendPoints.length > 0 ? "live" : "concurrentViewers",
+  );
   const [selectedGame, setSelectedGame] = useState<string>(""); // categoryId, "" = 전체
   const [gamePickerOpen, setGamePickerOpen] = useState(false);
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
