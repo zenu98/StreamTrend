@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { cacheLife, cacheTag } from "next/cache";
-import { getMonthWeekOptions, toSummaryDateRange } from "@/lib/utils";
+import {
+  getMonthWeekOptions,
+  getRankingWeeks,
+  toSummaryDateRange,
+} from "@/lib/utils";
 import { getStreamerRanking } from "@/lib/streamerStats";
 import { StreamersClient } from "@/components/streamer/StreamersClient";
 import type { Metadata } from "next";
@@ -34,10 +38,8 @@ async function getInitialStreamerRankingData() {
   cacheLife("dailySummary");
   cacheTag("ranking");
 
-  const groups = getMonthWeekOptions();
-  const initialMonthIndex = groups.length - 1;
-  const initialWeekIndex = groups[initialMonthIndex].weeks.length - 1;
-  const initialWeek = groups[initialMonthIndex].weeks[initialWeekIndex];
+  // 처음엔 가장 최근 주차를 보여줌
+  const initialWeek = getMonthWeekOptions().at(-1)!.weeks.at(-1)!;
 
   // StreamerDailySummary.date는 "영업일의 KST 00:00"으로 저장되어 있으므로
   // 06:00 기준 주차 경계를 요약 테이블 조회용으로 6시간 당겨서 사용
@@ -49,12 +51,7 @@ async function getInitialStreamerRankingData() {
   );
 
   return {
-    rankingGroups: groups.map((g) => ({
-      label: g.label,
-      weeks: g.weeks.map((w) => ({ label: w.label })),
-    })),
-    initialMonthIndex,
-    initialWeekIndex,
+    weeks: getRankingWeeks(),
     initialRankingStreamers,
   };
 }

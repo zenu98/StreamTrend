@@ -194,6 +194,41 @@ export function getMonthWeekOptions(): MonthGroup[] {
 
   return [...groupMap.values()];
 }
+
+export type RankingWeek = {
+  start: string; // 그 주 월요일 "2026-12-28"
+  year: number;
+  month: number;
+  weekNo: number;
+  rangeLabel: string; // "12.21 ~ 12.27", 아직 안 끝난 주는 "12.28 ~ 진행 중"
+  monthIndex: number; // 순위 API에 보내는 값 (getMonthWeekOptions의 몇 번째 달)
+  weekIndex: number; // 순위 API에 보내는 값 (그 달의 몇 번째 주)
+};
+
+// 달별로 묶인 주차를 한 줄로 펼침 (오래된 주 → 최근 주). 주차 선택기에서 사용
+export function getRankingWeeks(now: Date = new Date()): RankingWeek[] {
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+  return getMonthWeekOptions().flatMap((group, monthIndex) =>
+    group.weeks.map((week, weekIndex) => {
+      const { range } = getBusinessWeekInfo(week.from);
+      const inProgress = now.getTime() < week.from.getTime() + WEEK_MS;
+
+      return {
+        // 월요일 06:00 KST를 +9시간 하면 KST 날짜가 나옴
+        start: new Date(week.from.getTime() + 9 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10),
+        year: group.year,
+        month: group.month,
+        weekNo: weekIndex + 1,
+        rangeLabel: inProgress ? `${range.split(" ~ ")[0]} ~ 진행 중` : range,
+        monthIndex,
+        weekIndex,
+      };
+    }),
+  );
+}
 // "오늘(영업일) 06:00 KST"를 실제 UTC 타임스탬프로 반환.
 // StreamerDailySummary.date와 직접 비교할 때 씀.
 export function getTodayBusinessBoundary(now: Date = new Date()): Date {

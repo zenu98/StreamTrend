@@ -1,31 +1,28 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { MonthWeekFilterTab } from "../ui/month-week-tab";
+import { RankingWeekBar } from "@/components/shared/RankingWeekBar";
 import { GameRankingList, type PinnedGame } from "./GameRankingList";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import type { RankingWeek } from "@/lib/utils";
+
 type GameRankingEntry = Parameters<typeof GameRankingList>[0]["games"][number];
 
 export function GameRankingPageClient({
-  groups,
-  initialMonthIndex,
-  initialWeekIndex,
+  weeks,
   initialGames,
 }: {
-  groups: { label: string; weeks: { label: string }[] }[];
-  initialMonthIndex: number;
-  initialWeekIndex: number;
+  weeks: RankingWeek[]; // 오래된 주 → 최근 주
   initialGames: GameRankingEntry[];
 }) {
-  const [monthIndex, setMonthIndex] = useState(initialMonthIndex);
-  const [weekIndex, setWeekIndex] = useState(initialWeekIndex);
+  const [index, setIndex] = useState(weeks.length - 1); // 처음엔 최근 주차
   const [limit, setLimit] = useState(100);
   const [games, setGames] = useState(initialGames);
   const [isPending, startTransition] = useTransition();
-  // 한 번 받은 주차 결과를 기억 (key: "월-주-개수")
+  // 한 번 받은 주차 결과를 기억 (key: "주 시작일-개수")
   const cacheRef = useRef(
     new Map<string, GameRankingEntry[]>([
-      [`${initialMonthIndex}-${initialWeekIndex}-100`, initialGames],
+      [`${weeks[weeks.length - 1].start}-100`, initialGames],
     ]),
   );
   // 가장 마지막에 요청한 key. 늦게 도착한 이전 응답이 화면을 덮지 않게 함
@@ -44,8 +41,8 @@ export function GameRankingPageClient({
     });
   }
 
-  function fetchGames(m: number, w: number, lim: number) {
-    const key = `${m}-${w}-${lim}`;
+  function fetchGames(week: RankingWeek, lim: number) {
+    const key = `${week.start}-${lim}`;
     latestKeyRef.current = key;
 
     // 이미 받은 주차면 요청 없이 바로 표시
@@ -57,7 +54,7 @@ export function GameRankingPageClient({
 
     startTransition(async () => {
       const res = await fetch(
-        `/api/game-ranking?month=${m}&week=${w}&limit=${lim}`,
+        `/api/game-ranking?month=${week.monthIndex}&week=${week.weekIndex}&limit=${lim}`,
       );
       if (!res.ok) return;
       const json = await res.json();
@@ -68,26 +65,20 @@ export function GameRankingPageClient({
     });
   }
 
-  function handleWeekChange(m: number, w: number) {
-    setMonthIndex(m);
-    setWeekIndex(w);
+  function handleWeekChange(next: number) {
+    setIndex(next);
     setLimit(100); // 기간 바뀌면 100개로 리셋
-    fetchGames(m, w, 100);
+    fetchGames(weeks[next], 100);
   }
 
   function handleShowMore() {
     setLimit(200);
-    fetchGames(monthIndex, weekIndex, 200);
+    fetchGames(weeks[index], 200);
   }
 
   return (
     <div className="space-y-4">
-      <MonthWeekFilterTab
-        groups={groups}
-        monthIndex={monthIndex}
-        weekIndex={weekIndex}
-        onChange={handleWeekChange}
-      />
+      <RankingWeekBar weeks={weeks} index={index} onChange={handleWeekChange} />
 
       {/* 로딩 중에도 목록을 유지해서 고정/검색/정렬 상태가 날아가지 않게 함 */}
       <div className="relative">

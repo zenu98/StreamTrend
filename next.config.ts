@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
     ];
   },
   cacheComponents: true,
+  experimental: {
+    // 로딩 화면(loading.tsx)이 먼저 뜰 때도 페이지 이동 후 맨 위로 스크롤되게 함
+    appNewScrollHandler: true,
+  },
   cacheLife: {
     statsTime: {
       stale: 30,

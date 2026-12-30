@@ -4,6 +4,7 @@ import {
   getBusinessWeekInfo,
   getKSTBusinessDate,
   getMonthWeekOptions,
+  getRankingWeeks,
   toSummaryDateRange,
 } from "@/lib/utils";
 
@@ -97,6 +98,47 @@ describe("getMonthWeekOptions와 getBusinessWeekInfo의 주차 번호가 일치"
     vi.setSystemTime(kst("2026-11-30T12:00:00")); // 월요일
     const last = getMonthWeekOptions().at(-1)!;
     expect(`${last.label} ${last.weeks.at(-1)!.label}`).toBe("11월 4주차");
+  });
+});
+
+describe("getRankingWeeks", () => {
+  afterEach(() => vi.useRealTimers());
+  const at = (s: string) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(kst(s));
+    return getRankingWeeks();
+  };
+
+  it("해가 바뀌어도 주차마다 연도가 붙고 겹치는 주가 없음", () => {
+    const weeks = at("2027-07-20T12:00:00");
+    const july = weeks.filter((w) => w.month === 7 && w.weekNo === 1);
+    expect(july.map((w) => `${w.year} ${w.start}`)).toEqual([
+      "2026 2026-06-29",
+      "2027 2027-06-28",
+    ]);
+    expect(new Set(weeks.map((w) => w.start)).size).toBe(weeks.length);
+  });
+
+  it("API로 보내는 번호가 같은 주를 가리킴", () => {
+    const weeks = at("2027-07-20T12:00:00");
+    const groups = getMonthWeekOptions();
+    for (const w of weeks) {
+      const from = groups[w.monthIndex].weeks[w.weekIndex].from;
+      expect(from.getTime()).toBe(kst(`${w.start}T06:00:00`).getTime());
+    }
+  });
+
+  it("일요일 밤까지는 진행 중, 월요일 06시부터는 끝난 주", () => {
+    expect(at("2026-12-30T12:00:00").at(-1)!.rangeLabel).toBe(
+      "12.28 ~ 진행 중",
+    );
+    expect(at("2027-01-04T05:00:00").at(-1)!.rangeLabel).toBe(
+      "12.28 ~ 진행 중",
+    );
+    const ended = at("2027-01-04T07:00:00").at(-1)!;
+    expect(`${ended.year}-${ended.month} ${ended.rangeLabel}`).toBe(
+      "2026-12 12.28 ~ 1.3",
+    );
   });
 });
 

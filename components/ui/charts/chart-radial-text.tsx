@@ -3,12 +3,7 @@
 import { PolarRadiusAxis, RadialBar, RadialBarChart, Label } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-
-const gradients: Record<string, { from: string; to: string }> = {
-  high: { from: "#f59e0b", to: "#1bb373" },
-  mid: { from: "#e24b4a", to: "#f59e0b" },
-  low: { from: "#e24b4a", to: "#f97316" },
-};
+import { getScoreRingGradient } from "@/lib/colors";
 
 type Props = {
   title: string;
@@ -17,9 +12,8 @@ type Props = {
 };
 
 export function ChartRadialText({ title, value, subtitle }: Props) {
-  const gradientKey = value >= 7 ? "high" : value >= 4 ? "mid" : "low";
-  const gradient = gradients[gradientKey];
-  const gradientId = `radialGradient-${gradientKey}`;
+  const [from, to] = getScoreRingGradient(value);
+  const gradientId = `radialGradient-${value}`;
 
   const chartConfig = {
     value: { label: title },
@@ -41,8 +35,9 @@ export function ChartRadialText({ title, value, subtitle }: Props) {
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={gradient.from} />
-            <stop offset="100%" stopColor={gradient.to} />
+            <stop offset="0%" stopColor={from} />
+            {/* 60% 지점부터는 대표 색만 나오게 해서 점수 구간이 한눈에 보이게 함 */}
+            <stop offset="60%" stopColor={to} />
           </linearGradient>
         </defs>
         <RadialBar dataKey="value" background cornerRadius={10} />

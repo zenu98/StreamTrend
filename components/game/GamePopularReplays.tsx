@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Eye } from "lucide-react";
-import { ReplayWeekPicker } from "@/components/game/ReplayWeekPicker";
+import { WeekPicker } from "@/components/shared/WeekPicker";
 import type { ReplayPage, ReplayWeek } from "@/lib/replays";
 
 const PAGE_SIZE = 10;
@@ -113,7 +113,7 @@ export function GamePopularReplays({ categoryId, weeks, latestPage }: Props) {
 
       {/* 월/주차 선택 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ReplayWeekPicker weeks={weeks} index={index} onChange={selectWeek} />
+        <WeekPicker weeks={weeks} index={index} onChange={selectWeek} />
         <p className="text-xs font-semibold text-muted-foreground underline underline-offset-4">
           {week.range}
         </p>

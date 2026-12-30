@@ -3,16 +3,13 @@
 import { useRef, useState, useTransition } from "react";
 import { StreamerSearch } from "@/components/streamer/StreamerSearch";
 import { StreamerRankingList } from "@/components/streamer/StreamerRankingList";
-import { MonthWeekFilterTab } from "../ui/month-week-tab";
+import { RankingWeekBar } from "@/components/shared/RankingWeekBar";
 import { StreamerRankingEntry } from "@/lib/streamerStats";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
-
-type MonthGroup = { label: string; weeks: { label: string }[] };
+import type { RankingWeek } from "@/lib/utils";
 
 type Props = {
-  rankingGroups: MonthGroup[];
-  initialMonthIndex: number;
-  initialWeekIndex: number;
+  weeks: RankingWeek[]; // 오래된 주 → 최근 주
   initialRankingStreamers: StreamerRankingEntry[];
 };
 
@@ -26,37 +23,28 @@ export function formatCount(n: number): string {
   return n.toLocaleString();
 }
 
-const cacheKey = (m: number, w: number, exclude: boolean) =>
-  `${m}-${w}-${exclude ? 1 : 0}`;
+const cacheKey = (week: RankingWeek, exclude: boolean) =>
+  `${week.start}-${exclude ? 1 : 0}`;
 
-export function StreamersClient({
-  rankingGroups,
-  initialMonthIndex,
-  initialWeekIndex,
-  initialRankingStreamers,
-}: Props) {
-  const [monthIndex, setMonthIndex] = useState(initialMonthIndex);
-  const [weekIndex, setWeekIndex] = useState(initialWeekIndex);
+export function StreamersClient({ weeks, initialRankingStreamers }: Props) {
+  const [index, setIndex] = useState(weeks.length - 1); // 처음엔 최근 주차
   const [excludeBroadcast, setExcludeBroadcast] = useState(true);
   const [rankingStreamers, setRankingStreamers] = useState<
     StreamerRankingEntry[]
   >(initialRankingStreamers);
   const [isPending, startTransition] = useTransition();
 
-  // 한 번 받은 결과를 기억 (key: "월-주-중계제외")
+  // 한 번 받은 결과를 기억 (key: "주 시작일-중계제외")
   const cacheRef = useRef(
     new Map<string, StreamerRankingEntry[]>([
-      [
-        cacheKey(initialMonthIndex, initialWeekIndex, true),
-        initialRankingStreamers,
-      ],
+      [cacheKey(weeks[weeks.length - 1], true), initialRankingStreamers],
     ]),
   );
   // 마지막으로 요청한 key. 늦게 도착한 이전 응답이 화면을 덮지 않게 함
   const latestKeyRef = useRef("");
 
-  function fetchRanking(m: number, w: number, exclude: boolean) {
-    const key = cacheKey(m, w, exclude);
+  function fetchRanking(week: RankingWeek, exclude: boolean) {
+    const key = cacheKey(week, exclude);
     latestKeyRef.current = key;
 
     // 이미 받은 조건이면 요청 없이 바로 표시
@@ -68,7 +56,7 @@ export function StreamersClient({
 
     startTransition(async () => {
       const res = await fetch(
-        `/api/streamer-ranking?month=${m}&week=${w}&excludeBroadcast=${exclude}`,
+        `/api/streamer-ranking?month=${week.monthIndex}&week=${week.weekIndex}&excludeBroadcast=${exclude}`,
       );
       if (!res.ok) return;
       const json = await res.json();
@@ -79,15 +67,14 @@ export function StreamersClient({
     });
   }
 
-  function handleWeekChange(m: number, w: number) {
-    setMonthIndex(m);
-    setWeekIndex(w);
-    fetchRanking(m, w, excludeBroadcast);
+  function handleWeekChange(next: number) {
+    setIndex(next);
+    fetchRanking(weeks[next], excludeBroadcast);
   }
 
   function handleExcludeBroadcastChange(checked: boolean) {
     setExcludeBroadcast(checked);
-    fetchRanking(monthIndex, weekIndex, checked);
+    fetchRanking(weeks[index], checked);
   }
 
   return (
@@ -98,10 +85,9 @@ export function StreamersClient({
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <MonthWeekFilterTab
-            groups={rankingGroups}
-            monthIndex={monthIndex}
-            weekIndex={weekIndex}
+          <RankingWeekBar
+            weeks={weeks}
+            index={index}
             onChange={handleWeekChange}
           />
           <label className="flex items-center gap-2 text-xs text-muted-foreground">

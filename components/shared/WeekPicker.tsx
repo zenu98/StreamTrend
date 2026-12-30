@@ -12,10 +12,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import type { ReplayWeek } from "@/lib/replays";
+
+export type WeekOption = {
+  start: string; // 그 주 월요일 "2026-12-28"
+  year: number;
+  month: number;
+  weekNo: number;
+};
 
 type Props = {
-  weeks: ReplayWeek[]; // 오래된 주 → 최근 주
+  weeks: WeekOption[]; // 오래된 주 → 최근 주
   index: number;
   onChange: (index: number) => void;
 };
@@ -53,7 +59,7 @@ function OptionButton({
   );
 }
 
-export function ReplayWeekPicker({ weeks, index, onChange }: Props) {
+export function WeekPicker({ weeks, index, onChange }: Props) {
   const current = weeks[index];
   const [open, setOpen] = useState(false);
   // 선택 창에서 둘러보는 연/월. 주차를 누르기 전까지는 실제 선택이 바뀌지 않음

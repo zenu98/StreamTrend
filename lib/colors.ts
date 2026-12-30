@@ -17,6 +17,19 @@ export function getScoreRingColor(score: number): string {
 }
 
 /**
+ * 인기 점수 고리의 그라데이션 색 [시작, 끝].
+ * 다른 색에서 시작해 그 구간의 대표 색(getScoreRingColor와 같은 계열)으로 끝남.
+ */
+export function getScoreRingGradient(score: number): [string, string] {
+  if (score >= 70) return ["#f59e0b", "#1bb373"]; // 주황 → 초록
+  if (score >= 50) return ["#00ce7a", "#60a5fa"]; // 초록 → 파랑
+  if (score >= 30) return ["#e24b4a", "#f59e0b"]; // 빨강 → 주황
+  if (score >= 10) return ["#a855f7", "#e24b4a"]; // 보라 → 빨강
+
+  return ["#8b7fb8", "#94a3b8"]; // 보랏빛 회색 → 회색
+}
+
+/**
  * 인기 점수(totalScore) 배지의 텍스트 그라데이션 색상 (3단계).
  * ScoreBadge 등에서 사용.
  */
